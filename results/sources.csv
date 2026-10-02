@@ -1,0 +1,5 @@
+source_id,type,path,duration,start_utc,clock,device,audio_rel,transcript_rel,notes
+sample-clip,video,sample-clip.mp4,5.0,,,,sample-clip.wav,sample-clip.csv,
+sample-clip-b,video,sample-clip-b.mp4,6.5,,,,,,
+sample-long,video,sample-long.mp4,12.0,,,,,,
+sample-events,event_log,sample-events.csv,,,,,,,

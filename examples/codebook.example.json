@@ -1,0 +1,86 @@
+{
+ "groups": [
+  {
+   "name": "Group A",
+   "exclusive": true,
+   "scope": "time",
+   "labels": [
+    {
+     "key": "a",
+     "name": "Main Label A",
+     "kind": "span",
+     "color": "#4C78A8",
+     "children": [
+      {
+       "key": "1",
+       "name": "Sub-Label 1",
+       "children": [
+        {
+         "key": "j",
+         "name": "Sub-Sub-Label 1a"
+        },
+        {
+         "key": "k",
+         "name": "Sub-Sub-Label 1b"
+        }
+       ]
+      },
+      {
+       "key": "2",
+       "name": "Sub-Label 2"
+      }
+     ]
+    },
+    {
+     "key": "b",
+     "name": "Main Label B",
+     "kind": "span",
+     "color": "#E45756"
+    }
+   ]
+  },
+  {
+   "name": "Group B",
+   "exclusive": true,
+   "labels": [
+    {
+     "key": "c",
+     "name": "Main Label C",
+     "kind": "span",
+     "color": "#54A24B"
+    },
+    {
+     "key": "d",
+     "name": "Main Label D",
+     "kind": "span",
+     "color": "#F58518"
+    }
+   ]
+  },
+  {
+   "name": "Group C",
+   "exclusive": true,
+   "labels": [
+    {
+     "key": "x",
+     "name": "Point Label A",
+     "kind": "point",
+     "color": "#B279A2"
+    }
+   ]
+  },
+  {
+   "name": "Episode Group A",
+   "scope": "episode",
+   "exclusive": true,
+   "labels": [
+    {
+     "name": "Episode Label A"
+    },
+    {
+     "name": "Episode Label B"
+    }
+   ]
+  }
+ ]
+}

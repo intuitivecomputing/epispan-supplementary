@@ -1,0 +1,5 @@
+start,end,speaker,text
+0.5,1.4,P1,"Hi robot! Nice to see you."
+1.8,2.6,robot,"Beep boop. Hello P1."
+2.8,3.1,robot,"Beep!"
+3.6,4.4,P1,"See you around, robot."

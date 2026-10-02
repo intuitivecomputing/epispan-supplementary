@@ -1,0 +1,53 @@
+{
+ "project": "pilot-study",
+ "title": "pilot study \u2014 behavior coding",
+ "meta_columns": [
+  "condition",
+  "session"
+ ],
+ "float_columns": [],
+ "coverage_warn": 0.9,
+ "reaction_offset_ms": 150,
+ "keys": {
+  "m": "done",
+  "d": "",
+  "D": ""
+ },
+ "waveform": {
+  "pps": 50,
+  "client_decode_max_s": 480
+ },
+ "transcript": {
+  "autoscroll": true,
+  "show_speakers": true,
+  "font_px": 13
+ },
+ "audio": {
+  "source": "video"
+ },
+ "alignment": {
+  "filename_time": {
+   "pattern": "(?P<ts>\\d{8}_\\d{6})",
+   "format": "%Y%m%d_%H%M%S"
+  },
+  "overlap_min_s": 5,
+  "event_log": {
+   "source_id": "sample-events",
+   "media": "sample-long",
+   "id": "trial_id",
+   "start": "t_start",
+   "end": "t_end",
+   "time_base": "source"
+  },
+  "max_lag_s": 600,
+  "confidence_min": 2.0
+ },
+ "ai": {
+  "transcribe_model": "whisper-1",
+  "chat_model": "gpt-4o-mini",
+  "vision_model": "gpt-4o-mini"
+ },
+ "export": {
+  "dominant_ties": "null"
+ }
+}

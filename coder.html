@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EpiSpan</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#111; --panel:#181818; --line:#2a2a2a; --fg:#ddd; --dim:#888; --accent:#8ab4f8;
+    --bracket:#5a7fb8; --post:#6b5a8a; --warn:#e0a458; --bad:#e45756;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font:13px/1.45 system-ui,-apple-system,sans-serif; overflow:hidden; }
+
+  /* ---- nav strip + views ---- */
+  #nav-name { max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #nav-home, #nav .navpill[data-act] { color:var(--fg); }
+  #nav { display:flex; align-items:center; gap:8px; height:26px; padding:0 10px;
+         background:#131313; border-bottom:1px solid var(--line); font-size:11px; }
+  .navpill { padding:1px 9px; border-radius:9px; border:1px solid var(--line);
+             color:var(--dim); cursor:pointer; }
+  .navpill:hover { background:#222; }
+  .navpill.cur { color:var(--fg); background:#26313f; border-color:#3b5273; }
+  #nav-counts { color:#666; display:flex; gap:10px; }
+  #nav-counts .warn { color:var(--warn); cursor:pointer; }
+  #app { display:grid; grid-template-columns:250px 1fr 240px;
+         height:calc(100vh - 26px); }
+  #view-episodes { display:none; height:calc(100vh - 26px);
+                   grid-template-columns:250px 1fr 260px; }
+  body.view-episodes #app { display:none; }
+  body.view-episodes #view-episodes { display:grid; }
+  .dim { color:#666; }
+  .col { overflow-y:auto; padding:10px; }
+  #queue { border-right:1px solid var(--line); background:var(--panel); }
+  #side  { border-left:1px solid var(--line); background:var(--panel); }
+  #main  { display:flex; flex-direction:column; padding:10px; overflow:hidden; }
+
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+       color:var(--dim); margin:14px 0 6px; font-weight:600; }
+  h2:first-child { margin-top:0; }
+
+  /* ---- queue list ---- */
+  .qrow { padding:5px 7px; border-radius:4px; cursor:pointer; display:flex;
+          gap:6px; align-items:baseline; border:1px solid transparent; }
+  .qrow:hover { background:#202020; }
+  .qrow.cur { background:#26313f; border-color:#3b5273; }
+  .qrow .idx { color:#666; font-variant-numeric:tabular-nums; min-width:26px; font-size:11px; }
+  .qrow .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .qrow .st { font-size:11px; }
+  .done .st { color:#7ee787; }
+  .skipped .st { color:var(--warn); }
+  .flag { color:var(--warn); font-size:10px; }
+  .flag.bad { color:var(--bad); }
+  .qflag { color:#f2c14e; font-size:13px; line-height:1; text-shadow:0 0 5px rgba(242,193,78,.5); }
+
+  /* ---- video ---- */
+  #vwrap { position:relative; background:#000; border-radius:5px; overflow:hidden;
+           flex:1; min-height:0; display:flex; align-items:center; justify-content:center; }
+  video { max-width:100%; max-height:100%; display:block; }
+  #prefetch { display:none; }
+  /* side-by-side grid: the focused #v plus up to 3 chasing slaves — in the
+     coder (#vwrap) AND the episodes view's player slot (alignment checks) */
+  #vwrap[class^="grid-"], #ep-player-slot[class^="grid-"] {
+    display:grid; gap:2px; align-items:stretch; justify-items:stretch; }
+  #vwrap.grid-2, #ep-player-slot.grid-2 { grid-template-columns:1fr 1fr; }
+  #vwrap.grid-3, #vwrap.grid-4, #ep-player-slot.grid-3, #ep-player-slot.grid-4 {
+    grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+  #vwrap[class^="grid-"] video, #ep-player-slot[class^="grid-"] video {
+    width:100%; height:100%; min-height:0; object-fit:contain; max-height:none; }
+  #vwrap[class^="grid-"] #v, #ep-player-slot[class^="grid-"] #v {
+    outline:1px solid var(--accent); outline-offset:-1px; }
+  video.vslave { cursor:pointer; }
+  video.vslave.nocov { opacity:.25; }
+
+  /* ---- header / meta ---- */
+  #header { display:flex; align-items:flex-start; gap:12px; margin-bottom:8px; }
+  #meta { display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; flex:1; min-width:0; }
+  #savebox { display:flex; align-items:center; gap:7px; flex:none; margin-left:auto; }
+  #meta .big { font-size:15px; font-weight:600; }
+  #meta .sub { color:var(--dim); }
+  .pill { padding:1px 7px; border-radius:9px; font-size:11px; border:1px solid var(--line);
+          background:#1e1e1e; color:var(--dim); }
+  .pill.warn { color:var(--warn); border-color:#4a3a20; }
+  .pill.bad  { color:var(--bad);  border-color:#4a2626; }
+  .pill.ok   { color:#7ee787; border-color:#24402c; }
+  #savestat { font-variant-numeric:tabular-nums; min-width:112px; text-align:center; }
+
+  /* ---- waveform strip ---- */
+  #wave { position:relative; height:52px; margin-top:6px; background:#141414;
+          border:1px solid var(--line); border-radius:3px; overflow:hidden; cursor:crosshair; }
+  #wave.empty { height:18px; cursor:default; }
+  #wavecanvas { position:absolute; inset:0; width:100%; height:100%; }
+  #wavecur { position:absolute; top:0; bottom:0; width:1px; background:#fff;
+             pointer-events:none; z-index:2; }
+  #wave.empty #wavecur { display:none; }
+  #wavehint { display:none; position:absolute; inset:0; align-items:center; padding:0 8px;
+              font-size:10px; color:#555; pointer-events:none; }
+  #wave.empty #wavehint { display:flex; }
+
+  /* ---- transcript pane ---- */
+  #txt { margin-top:6px; max-height:24vh; overflow-y:auto; background:#141414;
+         border:1px solid var(--line); border-radius:3px; padding:3px 0; }
+  .utt { display:flex; gap:8px; padding:2px 9px; align-items:baseline; }
+  .utt.timed { cursor:pointer; }
+  .utt.timed:hover { background:#1d1d1d; }
+  .utt.cur { background:#26313f; }
+  .utt .spk { flex:none; min-width:52px; font-weight:600; font-size:.92em; }
+  .utt .uttx { flex:1; }
+  .utt .uttt { flex:none; color:#555; font-size:10px; font-variant-numeric:tabular-nums; }
+
+  /* ---- actor chips ---- */
+  #actors { display:flex; gap:6px; align-items:center; margin:6px 0 0; flex-wrap:wrap; }
+  #actors .alab { color:#666; font-size:10px; letter-spacing:.04em; }
+  .actor { display:inline-flex; align-items:center; gap:5px; padding:1px 8px;
+           border:1px solid var(--line); border-radius:9px; cursor:pointer;
+           font-size:11px; color:var(--dim); background:#1e1e1e; }
+  .actor:hover { background:#262626; }
+  .actor.active { color:var(--fg); border-color:var(--accent); background:#1f2836; }
+  .actor.speaking { box-shadow:0 0 6px rgba(126,231,135,.55); border-color:#3a5a40; }
+  .actor.interest { color:#f2c14e; }
+  .actor .sw { width:8px; height:8px; border-radius:50%; }
+
+  /* ---- transport ---- */
+  #transport { display:flex; gap:9px; align-items:center; margin:8px 0 4px;
+               font-variant-numeric:tabular-nums; flex-wrap:wrap; }
+  button { padding:4px 9px; background:#242424; color:var(--fg); border:1px solid #333;
+           border-radius:4px; cursor:pointer; font-size:12px; }
+  button:hover { background:#303030; }
+  #clock { color:var(--accent); }
+
+  /* ---- timeline ---- */
+  #tl { margin-top:6px; user-select:none; position:relative; }
+  .trk { position:relative; height:22px; margin-bottom:3px; background:#161616;
+         border:1px solid var(--line); border-radius:3px; }
+  .trk.brk { height:16px; background:#141414; }
+  .tlab { position:absolute; left:4px; top:2px; font-size:10px; color:#666;
+          pointer-events:none; z-index:3; letter-spacing:.04em; }
+  .span { position:absolute; top:0; bottom:0; border-radius:2px; opacity:.85;
+          display:flex; align-items:center; justify-content:center;
+          font-size:10px; color:#000; font-weight:600; overflow:hidden;
+          white-space:nowrap; }
+  .span.open { opacity:.55; outline:1px dashed rgba(255,255,255,.6); outline-offset:-1px; }
+  .grip { position:absolute; top:0; bottom:0; width:7px; cursor:ew-resize; z-index:2; }
+  .grip.l { left:-3px; } .grip.r { right:-3px; }
+  .evt { position:absolute; top:0; bottom:0; width:2px; }
+  .bracket { position:absolute; top:0; bottom:0; background:rgba(90,127,184,.30);
+             border-left:2px solid var(--bracket); border-right:2px solid var(--bracket); }
+  .bracket.post { background:rgba(107,90,138,.22); border-left:none;
+                  border-right:2px dashed var(--post); }
+  .bracket.named { background:rgba(224,164,88,.14); border-color:#6b5a34;
+                   border-width:1px; top:3px; bottom:3px; }
+  /* ---- source chips ---- */
+  #sources { display:flex; gap:6px; align-items:center; margin:6px 0 0; flex-wrap:wrap; }
+  .srcchip { display:inline-flex; align-items:center; gap:4px; padding:1px 8px;
+             border:1px solid var(--line); border-radius:9px; cursor:pointer;
+             font-size:11px; color:var(--dim); background:#1e1e1e; }
+  .srcchip:hover { background:#262626; }
+  .srcchip.focus { color:var(--fg); border-color:var(--accent); background:#1f2836; }
+  .srcchip.unaligned { color:var(--bad); border-color:#4a2626; }
+
+  /* ---- episodes view ---- */
+  #srcpanel { border-right:1px solid var(--line); background:var(--panel); }
+  #epside { border-left:1px solid var(--line); background:var(--panel); }
+  #epmain { display:flex; flex-direction:column; padding:10px; overflow-y:auto; gap:10px; }
+  .src-row { display:flex; gap:7px; align-items:baseline; padding:4px 6px;
+             border-radius:4px; font-size:12px; }
+  .src-row:hover { background:#202020; }
+  .src-row .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .src-kind { width:16px; text-align:center; }
+  .ep-row { display:flex; flex-wrap:wrap; gap:2px 8px; align-items:baseline; padding:5px 8px;
+            border-radius:4px; cursor:pointer; border:1px solid transparent; }
+  .ep-row:hover { background:#202020; }
+  .ep-row .idx { color:#666; min-width:24px; font-size:11px;
+                 font-variant-numeric:tabular-nums; }
+  .ep-row .nm { font-weight:600; }
+  .ep-row .st { margin-left:auto; color:#7ee787; }
+  .ep-row.cur { background:#26313f; border-color:#3b5273; }
+  #eplist-head { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+  #eplist-head select { background:#111; color:var(--fg); border:1px solid #333;
+                        border-radius:3px; font:inherit; padding:2px 5px; }
+
+  /* episode detail editor */
+  #epdetail { display:flex; flex-direction:column; gap:6px; min-height:0; }
+  #ep-player-slot { background:#000; border-radius:5px; overflow:hidden;
+                    max-height:40vh; display:flex; justify-content:center; }
+  #ep-player-slot video { max-width:100%; max-height:40vh; }
+  #ep-transport { display:flex; gap:8px; align-items:center; font-size:11px;
+                  flex-wrap:wrap; }
+  #lanes { position:relative; user-select:none; }
+  .lane { position:relative; height:26px; margin-bottom:3px; background:#161616;
+          border:1px solid var(--line); border-radius:3px; }
+  .lane.ruler { background:#101418; }
+  .lane.ticks { height:15px; background:none; border:none; overflow:visible; }
+  .lane.ticks .tlab { top:2px; }
+  .tick { position:absolute; top:1px; transform:translateX(-50%); font-size:9px;
+          color:var(--dim); pointer-events:none; white-space:nowrap; }
+  .tick i { display:block; width:1px; height:4px; background:#555; margin:0 auto 1px; }
+  .lane.sel { border-color:var(--accent); }
+  .lane.focus { box-shadow:inset 0 0 0 1px #2c4a6e; }
+  .lane .tlab { position:absolute; left:4px; top:4px; font-size:10px; color:#888;
+                z-index:3; pointer-events:none; }
+  .lane-ep { position:absolute; top:2px; bottom:2px; background:rgba(90,127,184,.30);
+             border-left:2px solid var(--bracket); border-right:2px solid var(--bracket); }
+  .lane-gap { position:absolute; top:2px; bottom:2px;
+              background:repeating-linear-gradient(45deg, transparent, transparent 4px,
+              rgba(228,87,86,.25) 4px, rgba(228,87,86,.25) 8px); }
+  .lane-block { position:absolute; top:4px; bottom:4px; background:#2c4a6e;
+                border-radius:2px; cursor:grab; opacity:.9; }
+  .lane-block.un { background:transparent; border:1px dashed var(--bad); cursor:pointer; }
+  .lane-info { position:absolute; right:4px; top:3px; z-index:3; font-size:10px; }
+  .anchor { position:absolute; top:2px; z-index:4; font-size:11px; pointer-events:none;
+            text-shadow:0 0 4px rgba(138,180,248,.8); }
+  #ep-ph { position:absolute; top:0; bottom:0; width:1px; background:#fff; z-index:5;
+           pointer-events:none; }
+  .flagchip { display:inline-block; margin:2px 3px 2px 0; padding:1px 8px;
+              border:1px solid var(--line); border-radius:9px; font-size:11px;
+              color:var(--dim); cursor:pointer; background:#1e1e1e; }
+  .flagchip.on { color:var(--warn); border-color:#4a3a20; }
+  .flagchip.auto { border-style:dashed; }
+  .sug-row { display:flex; gap:5px; align-items:center; flex-wrap:wrap;
+             margin:6px 0; padding:5px 7px; background:#241f14;
+             border:1px solid #4a3a20; border-radius:4px; font-size:11px; }
+
+  .lab.sub { padding-left:26px; opacity:.55; }
+  .lab.sub.sub2 { padding-left:48px; }
+  .lab.sub.armed { opacity:1; }
+  .lab.sub .subname { color:var(--dim); }
+  .lab.sub.armed .subname { color:var(--fg); }
+  .lab .rev { color:#666; cursor:pointer; font-size:12px; margin-left:4px; }
+  .lab .rev:hover { color:var(--accent); }
+
+  /* ---- second-pass review bar ---- */
+  #revbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+            margin:6px 0 0; padding:5px 9px; background:#1d2433;
+            border:1px solid #3b5273; border-radius:5px; font-size:12px; }
+  #revbar .revbtn, #revbar .revchip { display:inline-flex; align-items:center; cursor:pointer;
+            padding:1px 6px; border-radius:4px; border:1px solid transparent; }
+  #revbar .revbtn { border-color:#3b5273; }
+  #revbar .revbtn:hover, #revbar .revchip:hover { background:#2a3a55; }
+  #revbar .revchip.on { border-color:var(--accent); }
+  .span.reviewing { outline:2px solid var(--accent); outline-offset:0;
+                    animation:revpulse 1.2s ease-in-out infinite; }
+  @keyframes revpulse { 50% { outline-color:rgba(138,180,248,.25); } }
+  #ph { position:absolute; top:0; width:1px; background:#fff; z-index:4; pointer-events:none; }
+  #snapline { position:absolute; top:0; width:1px; background:var(--accent); z-index:5;
+              pointer-events:none; display:none; box-shadow:0 0 4px var(--accent); }
+
+  /* ---- context menu ---- */
+  #menu { position:fixed; z-index:25; background:#1e1e1e; border:1px solid #3a3a3a;
+          border-radius:5px; padding:4px; min-width:190px; display:none;
+          box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  #menu.on { display:block; }
+  #menu .mi { padding:5px 10px; border-radius:3px; cursor:pointer; white-space:nowrap; }
+  #menu .mi:hover { background:#2e3a4a; }
+  #menu .mi.danger:hover { background:#4a2626; }
+  #menu .hd { padding:4px 10px 6px; color:#666; font-size:11px; border-bottom:1px solid #2a2a2a;
+              margin-bottom:4px; }
+  #menu .sep { height:1px; background:#2a2a2a; margin:4px 0; }
+  label.chk { display:inline-flex; align-items:center; gap:5px; cursor:pointer; color:var(--dim); }
+  label.chk input { accent-color:var(--accent); }
+
+  /* ---- side panel ---- */
+  .lab { display:flex; align-items:center; gap:7px; padding:3px 0; }
+  .sw { width:11px; height:11px; border-radius:2px; flex:none; }
+  kbd { background:#222; border:1px solid #3a3a3a; border-radius:3px; padding:0 5px;
+        font-size:11px; font-family:inherit; min-width:17px; display:inline-block;
+        text-align:center; }
+  #tags .tag, #eptags .tag { cursor:pointer; }
+  #tags .tag:hover, #eptags .tag:hover { background:#1c1c1c; }
+  .tag { display:flex; justify-content:space-between; align-items:baseline;
+         padding:4px 6px; background:#1e1e1e; border:1px solid var(--line);
+         border-radius:4px; margin-bottom:4px; }
+  .tag b { font-weight:600; }
+  .tag .auto { font-size:10px; color:#666; }
+  .tag .ovr  { font-size:10px; color:var(--warn); }
+
+  /* summary */
+  .sumgrp { color:#666; font-size:10px; margin:7px 0 2px; letter-spacing:.04em; }
+  .sumgrp:first-child { margin-top:0; }
+  .sumrow { display:flex; align-items:center; gap:6px; padding:1px 0; font-size:12px; }
+  .sumrow .sumval { margin-left:auto; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .sumrow.dim, .dim { color:#666; font-size:11px; }
+
+  /* control panel tabs */
+  #ptabs { display:flex; gap:2px; margin-bottom:8px; }
+  .ptab { flex:1; text-align:center; padding:3px 0; font-size:11px; color:var(--dim);
+          background:#1e1e1e; border:1px solid var(--line); cursor:pointer; }
+  .ptab:first-child { border-radius:4px 0 0 4px; }
+  .ptab:last-child { border-radius:0 4px 4px 0; }
+  .ptab.cur { color:var(--fg); background:#26313f; border-color:#3b5273; }
+  #panel label { display:block; margin:8px 0 3px; font-size:11px; color:var(--dim); }
+  #panel input[type=number], #panel select { width:100%; padding:4px 7px; background:#111;
+          color:var(--fg); border:1px solid #333; border-radius:3px; font:inherit; }
+  #panel input[type=range] { width:100%; accent-color:var(--accent); }
+  #panel .btnrow { display:flex; gap:5px; }
+  .krow { display:flex; align-items:center; gap:8px; padding:1px 0; font-size:11px;
+          color:#999; }
+  kbd.rebind { cursor:pointer; }
+  kbd.rebind:hover { border-color:var(--accent); }
+  kbd.arming { background:#26313f; border-color:var(--accent); color:var(--accent); }
+
+  /* ---- modal / toast ---- */
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:none;
+           align-items:center; justify-content:center; z-index:20; }
+  #modal.on { display:flex; }
+  #mbox { background:#1c1c1c; border:1px solid #333; border-radius:6px; padding:16px;
+          min-width:310px; }
+  #mbox label { display:block; margin:8px 0 3px; font-size:11px; color:var(--dim); }
+  #mbox input, #mbox select { width:100%; padding:5px 7px; background:#111; color:var(--fg);
+          border:1px solid #333; border-radius:3px; font:inherit; }
+  #mbox .row { display:flex; gap:8px; margin-top:14px; justify-content:flex-end; }
+  #mbox.wide { width:min(760px, 92vw); max-height:86vh; overflow-y:auto; }
+  #mbox p { margin:6px 0; }
+  #mbox code { background:#111; border:1px solid #333; border-radius:3px; padding:1px 5px;
+          font-size:12px; word-break:break-all; }
+  #mbox .exlog { background:#111; border:1px solid #333; border-radius:3px; padding:7px 9px;
+          font-size:11px; margin:8px 0; white-space:pre-wrap; }
+  .helpcols { display:grid; grid-template-columns:1fr 1fr; gap:4px 22px; font-size:12px; }
+  .helpcols .krow { display:flex; gap:8px; align-items:baseline; padding:2px 0; }
+  .helpcols .krow kbd { flex:none; }
+  .h2hint { text-transform:none; letter-spacing:0; font-weight:normal; color:#666; }
+  #toast { position:fixed; bottom:14px; left:50%; transform:translateX(-50%);
+           background:#242424; border:1px solid #3a3a3a; padding:6px 14px;
+           border-radius:5px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:30; }
+  #toast.on { opacity:1; }
+</style>
+</head>
+<body>
+<div id="nav">
+  <span class="navpill" id="nav-home" data-act="home" title="back to the home page: all projects, new project, tutorial">&#8962; home</span>
+  <span class="navpill" id="nav-name"></span>
+  <span class="navpill" data-view="episodes" title="build and clean episodes: which recordings, which stretch, aligned how">episodes</span>
+  <span class="navpill" data-view="coder" title="code behavior on the selected episode">coder</span>
+  <span id="nav-counts" style="margin-left:auto"></span>
+  <span class="navpill" data-act="exporter" title="write this project's coding to CSV files, and show where they went">export</span>
+  <span class="navpill" data-act="help" title="what things are, every key, and the tutorial again (press ?)">? help</span>
+</div>
+<div id="app">
+  <div class="col" id="queue"></div>
+
+  <div id="main">
+    <div id="header">
+      <div id="meta"></div>
+      <div id="savebox">
+        <button data-act="save" title="force a save now (ctrl+S). Autosave already runs after every action.">save</button>
+        <span id="savestat" class="pill">&mdash;</span>
+      </div>
+    </div>
+    <div id="vwrap"><video id="v" preload="auto"></video></div>
+    <video id="prefetch" preload="auto" muted></video>
+    <div id="sources" style="display:none"></div>
+    <div id="wave" class="empty"><canvas id="wavecanvas"></canvas><div id="wavecur"></div>
+      <div id="wavehint">no waveform</div></div>
+    <div id="txt" style="display:none"></div>
+    <div id="actors" style="display:none"></div>
+    <div id="revbar" style="display:none"></div>
+    <div id="transport">
+      <button data-act="prev">&#171; [</button>
+      <button data-act="play">space</button>
+      <button data-act="next">] &#187;</button>
+      <span id="clock">0:00.00 / 0:00</span>
+      <span class="pill" id="rate">1.00&times;</span>
+      <button data-act="gostart" title="move the playhead exactly to the segment start">&#8676; go start</button>
+      <button data-act="goend" title="move the playhead exactly to the segment end">go end &#8677;</button>
+      <button data-act="setstart">set start</button>
+      <button data-act="setend">set end</button>
+      <button data-act="setpost">post</button>
+      <button data-act="reset">reset</button>
+      <button data-act="addwindow">+window</button>
+      <button data-act="done">done</button>
+      <button data-act="flag" title="flag this clip for a second look - independent of done/skipped">&#9873; flag</button>
+      <button data-act="skip">skip</button>
+      <span class="pill" title="Hold Shift while dragging or clicking the timeline or waveform to snap to segment bounds, span edges and utterance boundaries.">shift-drag = snap</span>
+      <span id="swap"></span>
+    </div>
+    <div id="tl"></div>
+  </div>
+
+  <div class="col" id="side">
+    <h2 id="eptags-h" style="display:none" title="a label for the whole episode, with no timing">episode labels <span class="h2hint">&middot; whole episode &middot; click or digit</span></h2><div id="eptags"></div>
+    <h2 title="one summary answer per group for the whole episode; starts as the label with the most coded time">verdict <span class="h2hint">&middot; per group &middot; click or digit</span></h2><div id="tags"></div>
+    <h2>summary</h2><div id="summary"></div>
+    <h2>codebook</h2><div id="cb"></div>
+    <button data-act="addlabel" style="width:100%;margin-top:6px">+ add label</button>
+    <h2>controls</h2><div id="panel"></div>
+  </div>
+</div>
+
+<div id="view-episodes">
+  <div class="col" id="srcpanel"></div>
+  <div id="epmain">
+    <div id="eplist"></div>
+    <div id="epdetail"></div>
+  </div>
+  <div class="col" id="epside"></div>
+</div>
+
+<div id="modal"><div id="mbox"></div></div>
+<div id="menu"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- config
+// Everything here can be overridden per-project from config.json (served as
+// part of /api/state). See CUSTOMIZATION.md. Label keys are NOT here -- those
+// live in the codebook and always win over tool keys at dispatch. Coder
+// preferences (results/ui_settings.json, written by the controls panel) layer
+// on top of config.json.
+const CFG = {
+  project: "default",        // namespaces the localStorage fallback copy
+  title: "",                 // browser tab title; empty keeps the default
+  meta_columns: [],          // extra queue columns shown as pills in the header
+  coverage_warn: 0.9,        // items with coverage below this get flagged rows
+  reaction_offset_ms: 0,     // subtracted from keypress timestamps
+  keys: {},                  // tool-key overrides, e.g. {"x": "done"}
+  waveform: {pps: 50, client_decode_max_s: 480},
+  transcript: {autoscroll: true, show_speakers: true, font_px: 13},
+  audio: {source: "video"},
+};
+
+// Tool keybindings: key (exact, case-sensitive) -> action name in ACT.
+// config.json's "keys" object and ui_settings.json's "keys" merge over this at
+// boot (mergeToolkeys in coder_ui.js); map a key to "" to unbind it. Media
+// keys (space, arrows, , . < > Home End), verdict digits 1-9, and the actor
+// keys (Tab / Shift+Tab / 0) are fixed.
+const DEFAULT_TOOLKEYS = {
+  i: "setstart", o: "setend", O: "setend", p: "setpost", P: "setpost",
+  r: "reset", R: "reset", u: "undo", U: "undo", s: "skip", S: "skip",
+  d: "done", D: "done", f: "flag", F: "flag",
+  e: "view", E: "view",
+  g: "gostart", G: "goend", I: "addwindow",
+  "[": "prev", "]": "next", "+": "addlabel", "=": "addlabel",
+};
+let TOOLKEYS = Object.assign({}, DEFAULT_TOOLKEYS);
+// Keys a new codebook label must not shadow; rebuilt after every merge.
+let RESERVED = new Set();
+function buildReserved() {
+  RESERVED = new Set([",", ".", "<", ">", " ", "tab", "`", "~",
+                      "0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
+  for (const k of Object.keys(TOOLKEYS))
+    if (TOOLKEYS[k]) RESERVED.add(k.toLowerCase());
+}
+// First key bound to an action, for button captions and the keys panel.
+function keyFor(act) {
+  const ks = Object.keys(TOOLKEYS).filter(k => TOOLKEYS[k] === act);
+  return ks.sort((a, b) => (a === a.toLowerCase() ? -1 : 1) - (b === b.toLowerCase() ? -1 : 1))[0] || "";
+}
+
+// Coder preferences; ui_settings.json (and parts of config.json) merge over
+// this at boot. Sections are shallow-merged.
+const DEFAULT_SETTINGS = {
+  keys: {},
+  playback: {rate: 1, seek_step: 10, seek_step_fine: 0.5, frame_fps: 30},
+  audio: {volume: 1, muted: false, source: "video"},
+  text: {font_px: 13, autoscroll: true, show_speakers: true},
+  user: {name: ""},
+};
+
+// ---------------------------------------------------------------- state
+const S = {
+  sources: [], srcById: {},               // sources.csv rows
+  episodes: {version: 2, episodes: []},   // the episodes document (verbatim)
+  eps: [],                                // non-deleted episodes, display order
+  codebook: {groups: []}, codebookHash: "",
+  ann: {version: 2, episodes: {}},        // annotations v2, keyed by episode_id
+  entities: {version: 1, entities: [], candidates: []},  // identity review
+  i: 0,          // index into eps
+  open: {},      // group -> {label, t0, actor?}: spans opened but not yet closed
+  undo: [],
+  keymap: {},    // key -> {group, label, kind}
+  frameTime: 0,
+  offsetMs: 0,   // reaction-time compensation applied to keypress stamps
+  drag: null,
+  utts: null,    // focused source's transcript utterances (episode time)
+  uttMeta: null, // {format, timed, speakers}
+  uttIdx: -1,    // index of the utterance under the playhead
+  activeActor: null,
+  focusMap: null, focusSrc: null,         // the mapped source in the player
+  axis: null,                             // {t0, len}: the visible episode timeline
+  loadedBounds: null,                     // ep bounds at load time (reset target)
+  pendingSeek: null,
+  view: "coder",                          // "coder" | "episodes"
+  settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
+  panelTab: "keys",
+};
+const $ = s => document.querySelector(s);
+const v = $("#v"), pre = $("#prefetch");
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g,
+  c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+// Episode time is negative before the episode's t0 (an utterance or playhead
+// just ahead of it): format the magnitude and prefix one minus sign, so
+// -0.36 s reads "-0:00", not "-1:-1". Flooring the signed value would not.
+function fmt(t) {
+  if (!isFinite(t)) return "0:00.00";
+  const a = Math.abs(t), m = Math.floor(a / 60), s = a - m * 60;
+  return (t < 0 ? "-" : "") + m + ":" + (s < 10 ? "0" : "") + s.toFixed(2);
+}
+function fmtShort(t) {
+  if (!isFinite(t)) return "0:00";
+  const a = Math.abs(t);
+  return (t < 0 ? "-" : "") + Math.floor(a / 60) + ":"
+    + String(Math.floor(a % 60)).padStart(2, "0");
+}
+</script>
+<script src="/static/episode_logic.js"></script>
+<script src="/static/coder_logic.js"></script>
+<script src="/static/coder_ui.js"></script>
+<script src="/static/coder_media.js"></script>
+<script src="/static/coder_sources.js"></script>
+<script src="/static/coder_episodes.js"></script>
+<script src="/static/coder_tour.js"></script>
+<script>
+"use strict";
+
+// ---------------------------------------------------------------- keys
+document.addEventListener("keydown", e => {
+  if (handleRebindKey(e)) return;               // keys panel capture mode
+  if ($("#modal").classList.contains("on")) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const k = e.key;
+
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "s") {
+    e.preventDefault(); ACT.save(); return;
+  }
+  // Modified keys belong to the browser. Without this, ctrl+S reached the skip
+  // binding, ctrl+D hit `done`, ctrl+F hit `flag` -- every single-letter
+  // binding was shadowing a browser shortcut.
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (k === "?") { ACT.help(); e.preventDefault(); return; }
+
+  // The episodes view has its own small keymap (coder_episodes.js).
+  if (S.view === "episodes") { episodesKeydown(e); return; }
+
+  // Second-pass review mode swallows its keys first: the reviewed span IS the
+  // context, so subcode keys need no parent arming here.
+  if (S.review) { if (reviewKeydown(e)) return; }
+
+  if (k === " ") { if (!e.repeat) { v.paused ? v.play() : v.pause(); } e.preventDefault(); return; }
+
+  // ` cycles the focused source of a multi-source episode; ~ toggles the grid.
+  if (k === "`") { cycleSource(1); if (S.grid) rebuildSlaves(); e.preventDefault(); return; }
+  if (k === "~") { toggleGrid(); e.preventDefault(); return; }
+
+  // Actors: Tab cycles forward, Shift+Tab backward, 0 clears.
+  if (k === "Tab") { cycleActor(e.shiftKey ? -1 : 1); e.preventDefault(); return; }
+  if (k === "0") { setActiveActor(null); e.preventDefault(); return; }
+
+  // Codebook keys win over every tool binding; uppercase = close that group.
+  const lk = k.toLowerCase();
+  if (S.keymap[lk]) {
+    fireLabel(lk, k !== lk && k === k.toUpperCase());
+    e.preventDefault(); return;
+  }
+
+  // Subcode keys are contextual: they fire only while their parent span is
+  // active at the playhead (checked before verdict digits, so a digit child
+  // key can refine inside its parent and cycle verdicts everywhere else).
+  if (S.hasSubcodes) {
+    const it0 = inter();
+    if (it0) {
+      const sc = armSubcodes(S.codebook, it0, S.open, now())[lk];
+      if (sc && fireSub(sc)) { e.preventDefault(); return; }
+    }
+  }
+
+  // Fixed media/navigation keys. Steps come from the playback settings tab.
+  const pb = S.settings.playback;
+  const STEP = pb.seek_step || 10, FINE = pb.seek_step_fine || 0.5;
+  const FRAME = 1 / (pb.frame_fps || 30);
+  switch (k) {
+    case "ArrowLeft":  seekBy(-(e.shiftKey ? FINE : STEP)); e.preventDefault(); return;
+    case "ArrowRight": seekBy(e.shiftKey ? FINE : STEP); e.preventDefault(); return;
+    case "ArrowUp":    v.volume = clamp(v.volume + 0.1, 0, 1); e.preventDefault(); return;
+    case "ArrowDown":  v.volume = clamp(v.volume - 0.1, 0, 1); e.preventDefault(); return;
+    case ",": v.pause(); seekBy(-FRAME); e.preventDefault(); return;
+    case ".": v.pause(); seekBy(FRAME); e.preventDefault(); return;
+    case "<": setRate(v.playbackRate - 0.25); e.preventDefault(); return;
+    case ">": setRate(v.playbackRate + 0.25); e.preventDefault(); return;
+    // Home/End mirror go-start/go-end; they are an Fn-chord on laptops and
+    // absent on compact keyboards, which is why letter bindings also exist.
+    case "Home": ACT.gostart(); e.preventDefault(); return;
+    case "End": e.shiftKey ? ACT.gopost() : ACT.goend(); e.preventDefault(); return;
+  }
+
+  // Verdict tags: digit N cycles the Nth codebook group's tag.
+  if (/^[1-9]$/.test(k)) { cycleTag(+k - 1); e.preventDefault(); return; }
+
+  // Configurable tool keys (exact match, so `g` and `G` can differ).
+  const act = TOOLKEYS[k];
+  if (act && ACT[act]) { ACT[act](); e.preventDefault(); return; }
+}, true);
+
+// ---------------------------------------------------------------- boot
+fetch("/api/state").then(r => {
+  if (!r.ok) throw new Error("the server has no work queue yet (HTTP " + r.status
+    + "). Put videos in media/ (or set VIDEO_ROOT), run "
+    + "`python3 scripts/build_sources.py`, then reload.");
+  return r.json();
+}).then(d => {
+  Object.assign(CFG, d.config || {});
+  // settings: defaults <- config.json conveniences <- ui_settings.json
+  for (const sec of Object.keys(DEFAULT_SETTINGS)) {
+    S.settings[sec] = Object.assign({}, DEFAULT_SETTINGS[sec]);
+    if (sec === "text" && CFG.transcript) Object.assign(S.settings.text, CFG.transcript);
+    if (sec === "audio" && CFG.audio) Object.assign(S.settings.audio, CFG.audio);
+    if (d.settings && d.settings[sec]) Object.assign(S.settings[sec], d.settings[sec]);
+  }
+  mergeToolkeys();
+  applyKeymapToUI();
+  if (CFG.title) document.title = CFG.title;
+  S.offsetMs = CFG.reaction_offset_ms || 0;
+
+  S.sources = d.sources || [];
+  S.srcById = {};
+  for (const s of S.sources) S.srcById[s.source_id] = s;
+  S.episodes = d.episodes || {version: 2, episodes: []};
+  S.eps = (S.episodes.episodes || []).filter(ep => !ep.deleted)
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+  if (!S.eps.length) {
+    // A project with nothing to code yet (the landing page's "empty"
+    // template). Keep a way back, and name the command for THIS project: a
+    // bare build_sources.py fills the default project, not the open one.
+    const pid = CFG.project_id && CFG.project_id !== "default" ? CFG.project_id : "";
+    document.body.innerHTML = "<div style='padding:20px;max-width:720px;line-height:1.7'>"
+      + "<p><a href='/' style='color:var(--accent)'>&#8962; home</a></p>"
+      + "<p><b>This project has no recordings yet.</b></p>"
+      + "<p>Easiest: go back to the home page and create a project (under a "
+      + "new name) with the <i>media folder</i> field filled in. It scans the "
+      + "folder for you.</p>"
+      + "<p>Or, from a terminal in the tool's folder, point this project at "
+      + "your recordings, then open it again from the home page:</p>"
+      + "<p><code>python3 scripts/build_sources.py /path/to/your/recordings"
+      + (pid ? " --project " + esc(pid) : "") + "</code></p>"
+      + "<p class='dim'>On Windows, type <code>run_windows.bat scripts\\build_sources.py</code> "
+      + "in place of <code>python3 scripts/build_sources.py</code>.</p></div>";
+    return;
+  }
+  S.codebook = d.codebook;
+  S.codebookHash = d.codebook_hash || "";
+  S.entities = d.entities || {version: 1, entities: [], candidates: []};
+  S.ann = (d.annotations && d.annotations.episodes) ? d.annotations
+        : {version: 2, episodes: {}};
+
+  // localStorage is a real fallback, not just a mirror. If the server hands
+  // back fewer episodes than the browser last saw -- a deleted, truncated or
+  // rolled-back annotations.json -- adopting that silently would make the
+  // next save destroy the surviving copy. Keep the richer of the two.
+  try {
+    const cached = JSON.parse(localStorage.getItem(lsKey())
+                              || localStorage.getItem(lsKeyOld()) || "null");
+    const nSrv = Object.keys(S.ann.episodes || {}).length;
+    const nLoc = cached ? Object.keys(cached.episodes || {}).length : 0;
+    if (nLoc > nSrv) {
+      S.ann = cached;
+      setTimeout(() => toast("recovered " + nLoc + " episodes from this browser — "
+        + "the server had " + nSrv), 400);
+      save(true);                    // push the fuller copy back to disk at once
+    }
+  } catch (e) { /* corrupt cache: the server copy stands */ }
+
+  buildKeymap();
+  renderNav();
+  S.booted = true;             // saves are armed only once real data is loaded
+  askIdentity();
+  // Resume at the first episode that isn't finished.
+  const start = S.eps.findIndex(ep => {
+    const r = S.ann.episodes[ep.episode_id];
+    return !r || (r.status !== "done" && r.status !== "skipped");
+  });
+  loadItem(start < 0 ? 0 : start);
+  // tutorial mode (scripts/tutorial.py opens the app this way, in a sandbox)
+  if (/[?&]tour=/.test(location.search) && window.startTour) startTour();
+}).catch(e => {
+  console.error("boot failed:", e, e && e.stack);
+  document.body.innerHTML = "<p style='padding:20px'>could not load /api/state: " + esc(e) + "</p>";
+});
+
+// The unload save exists to flush the debounce window; an untouched session
+// has nothing to flush, and saving anyway is how a stale or empty page
+// overwrites real work.
+window.addEventListener("beforeunload", () => {
+  if (!S.dirty) return;
+  closeOpenSpans(now());
+  save(true);
+});
+</script>
+</body>
+</html>

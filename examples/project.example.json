@@ -1,0 +1,37 @@
+{
+  "_readme": [
+    "Fill this out and upload it on the landing page (new project) to set a",
+    "project up in one step: 'config' becomes the project's config.json and",
+    "'codebook' becomes its coding scheme. Every name below is a placeholder.",
+    "You may also upload a plain config.json, or a plain codebook",
+    "({'groups': [...]}) — the page detects which one it got. All config keys",
+    "are optional; see CUSTOMIZATION.md §4 for the full reference."
+  ],
+  "config": {
+    "title": "My Study",
+    "video_root": "/path/to/your/footage",
+    "meta_columns": ["condition", "session"],
+    "coverage_warn": 0.9,
+    "reaction_offset_ms": 150,
+    "transcript": {"autoscroll": true, "show_speakers": true, "font_px": 13},
+    "alignment": {
+      "overlap_min_s": 5,
+      "max_lag_s": 600,
+      "confidence_min": 2.0
+    },
+    "export": {"dominant_ties": "null"}
+  },
+  "codebook": {
+    "groups": [
+      {"name": "Group A", "exclusive": true, "labels": [
+        {"key": "a", "name": "Main Label A", "kind": "span", "color": "#4C78A8",
+         "children": [{"key": "1", "name": "Sub-Label 1",
+                       "children": [{"key": "j", "name": "Sub-Sub-Label 1a"},
+                                    {"key": "k", "name": "Sub-Sub-Label 1b"}]},
+                      {"key": "2", "name": "Sub-Label 2"}]},
+        {"key": "b", "name": "Main Label B", "kind": "span", "color": "#E45756"}]},
+      {"name": "Episode Group A", "scope": "episode", "exclusive": true,
+       "labels": [{"name": "Episode Label A"}, {"name": "Episode Label B"}]}
+    ]
+  }
+}

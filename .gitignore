@@ -1,0 +1,7 @@
+__pycache__/
+.DS_Store
+results/backups/
+*.pyc
+dist/
+projects/
+_sample_data/

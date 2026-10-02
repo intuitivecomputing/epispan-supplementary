@@ -1,0 +1,21 @@
+{
+  "project": "my-study",
+  "title": "EpiSpan",
+  "meta_columns": [],
+  "float_columns": [],
+  "coverage_warn": 0.9,
+  "reaction_offset_ms": 0,
+  "keys": {},
+  "waveform": {"pps": 50, "client_decode_max_s": 480},
+  "transcript": {"autoscroll": true, "show_speakers": true, "font_px": 13},
+  "audio": {"source": "video"},
+  "alignment": {
+    "overlap_min_s": 5,
+    "max_lag_s": 600,
+    "confidence_min": 2.0,
+    "event_log": {"source_id": "sample-events", "media": "sample-long",
+                  "id": "trial_id", "start": "t_start", "end": "t_end",
+                  "time_base": "source"}
+  },
+  "export": {"dominant_ties": "null"}
+}

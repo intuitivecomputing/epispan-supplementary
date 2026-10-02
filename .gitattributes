@@ -1,0 +1,7 @@
+# Windows launchers and the plain-text start guide keep CRLF line endings
+# on every platform (cmd.exe and old Notepad need them)
+*.bat -text
+START_HERE.txt -text
+# the macOS/Linux launchers must keep LF endings (a CRLF shebang does not run)
+*.sh text eol=lf
+*.command text eol=lf

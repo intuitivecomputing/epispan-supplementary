@@ -1,0 +1,5 @@
+source_id,type,path,duration,start_utc,clock,device,audio_rel,transcript_rel,notes,condition,session
+P01-s1-main,video,P01/session1-main.mp4,240.0,2026-05-01T13:41:22,wall,main-cam,,P01/session1.csv,,condition-a,1
+P01-s1-side,video,P01/session1-side.mp4,238.5,2026-05-01T13:41:20,wall,side-cam,,,tripod bumped at 2:10,condition-a,1
+P01-s1-log,event_log,P01/session1-events.csv,,,,,,,,condition-a,1
+P02-s1-main,video,P02/session1-main.mp4,251.0,2026-05-01T14:02:05,wall,main-cam,,,,condition-b,1

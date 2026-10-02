@@ -1,0 +1,17 @@
+# Anonymized for HRI 2027 review. At camera-ready: replace the author entry
+# with real names/ORCIDs/affiliation, add repository-code (the GitHub URL),
+# and uncomment preferred-citation with the final paper reference.
+cff-version: 1.2.0
+message: "If you use this tool in your research, please cite it as below."
+title: "EpiSpan: episode-first cleaning and behavioral coding of multimodal HRI data"
+type: software
+license: BSD-3-Clause
+version: 2.1.0
+date-released: 2026-09-28
+authors:
+  - name: "Anonymous (HRI 2027 submission)"
+# preferred-citation:
+#   type: conference-paper
+#   title: "TODO (HRI 2027 short contribution)"
+#   collection-title: "Proceedings of the 2027 ACM/IEEE International Conference on Human-Robot Interaction (HRI '27)"
+#   year: 2027

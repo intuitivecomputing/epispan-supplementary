@@ -1,0 +1,87 @@
+EpiSpan - start here
+====================
+
+EpiSpan runs on your own computer. It needs Python 3.8 or newer and a web
+browser (Chrome, Edge, Firefox or Safari). Nothing else is installed.
+
+If you received a zip file, extract it first. On Windows: right-click the
+zip, choose "Extract All", and work in the extracted folder.
+
+
+Windows
+-------
+
+1. Install Python 3.8 or newer from https://www.python.org/downloads/windows/
+   if you do not have it. Keep the "py launcher" option ticked.
+2. Double-click  start_windows.bat
+   A black window opens (leave it open: that is the server) and your browser
+   opens the EpiSpan landing page at http://localhost:8000/
+3. On the landing page, click the tutorial button for a guided tour on
+   synthetic sample data.
+4. To stop EpiSpan, close the black window.
+
+If Windows shows a blue "Windows protected your PC" box, click "More info"
+and then "Run anyway". The .bat files are short text files; you can open
+them in Notepad to see exactly what they do.
+
+Every command in the documentation is written as  python3 scripts/NAME.py
+On Windows, open a terminal in this folder (in File Explorer, click the
+address bar, type  cmd  and press Enter) and type it as
+
+    run_windows.bat scripts\NAME.py
+
+For example, to run the tests or export your coding:
+
+    run_windows.bat scripts\run_tests.py
+    run_windows.bat scripts\export_coding.py --project my-study
+
+Inside the app, the strip along the top has "home" (back to the project
+list), "export" (writes your coding to CSV files and shows the folder) and
+"? help" (what every term means, all keys, and the tutorial again).
+
+
+macOS
+-----
+
+1. Double-click  start_mac.command
+   A Terminal window opens (leave it open: that is the server) and your
+   browser opens the EpiSpan landing page at http://localhost:8000/
+2. Click the tutorial button on the landing page.
+3. To stop EpiSpan, close the Terminal window.
+
+If macOS says the file "cannot be opened" or is from an "unidentified
+developer" (it does this for anything downloaded), use one of these:
+
+  - Right-click (or Control-click) start_mac.command and choose Open, then
+    Open again in the dialog.
+  - On newer macOS: System Settings > Privacy & Security, scroll down, and
+    click "Open Anyway" next to start_mac.command.
+  - Or open Terminal, type  bash  and a space, drag start_mac.command into
+    the window, and press Return.
+
+If it asks to install "command line developer tools", accept: that is how
+macOS installs Python. Or install Python from https://www.python.org/
+
+
+Linux
+-----
+
+Open a terminal in this folder and run
+
+    ./start_linux.sh
+
+Your browser opens the landing page; press Ctrl-C to stop. Many file
+managers can also start it by double-click (right-click > Run as a Program).
+If it says "permission denied", run  bash start_linux.sh  instead.
+
+On both, the documentation's commands (python3 scripts/NAME.py) are typed
+into a terminal opened in this folder, exactly as written.
+
+
+Reading the documentation
+-------------------------
+
+README.md and CUSTOMIZATION.md are plain text files written in Markdown.
+If double-clicking them does nothing, right-click, choose "Open with", and
+pick Notepad (or any text editor). README.md has a "Windows" section with
+the Windows form of every command.

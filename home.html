@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EpiSpan — projects</title>
+<style>
+  :root { --bg:#111; --panel:#191c22; --line:#2a2e36; --fg:#ddd; --dim:#8a8f98;
+          --accent:#8ab4f8; --warn:#e6c07b; --bad:#e45756; }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         font:14px/1.6 system-ui,sans-serif; }
+  #wrap { max-width:860px; margin:0 auto; padding:36px 20px 60px; }
+  h1 { font-size:26px; margin:0 0 2px; }
+  h1 small { color:var(--dim); font-size:14px; font-weight:normal; margin-left:10px; }
+  .tagline { color:var(--dim); margin:0 0 28px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px;
+          padding:18px 20px; margin:0 0 18px; }
+  .card h2 { margin:0 0 10px; font-size:15px; color:var(--accent);
+             text-transform:lowercase; letter-spacing:.4px; }
+  .proj { display:flex; align-items:center; gap:12px; padding:9px 10px;
+          border:1px solid var(--line); border-radius:7px; margin:6px 0;
+          cursor:pointer; }
+  .proj:hover { border-color:var(--accent); }
+  .proj .nm { font-weight:600; }
+  .proj .dim { color:var(--dim); font-size:12px; }
+  .proj .right { margin-left:auto; color:var(--dim); font-size:12px; }
+  .proj.cur { border-color:var(--accent); }
+  .proj.cur .right::after { content:"  · open now"; color:var(--accent); }
+  label { display:block; color:var(--dim); font-size:12px; margin:10px 0 3px; }
+  input[type=text] { width:100%; box-sizing:border-box; background:#0d0f13;
+    border:1px solid var(--line); border-radius:6px; color:var(--fg);
+    padding:7px 9px; font:inherit; }
+  input[type=file] { color:var(--dim); font-size:12px; }
+  .row { display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  button { background:none; border:1px solid var(--line); color:var(--fg);
+           border-radius:6px; padding:7px 16px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { border-color:var(--accent); color:var(--accent); }
+  .hint { color:var(--dim); font-size:12px; }
+  .filenote { font-size:12px; margin-top:4px; }
+  .filenote.ok { color:#54a24b; } .filenote.bad { color:var(--bad); }
+  #err { color:var(--bad); margin-top:8px; min-height:1.2em; }
+  a { color:var(--accent); text-decoration:none; }
+  code { background:#0d0f13; border:1px solid var(--line); border-radius:4px;
+         padding:1px 5px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>EpiSpan <small>episode-first multimodal behavior coding</small></h1>
+  <p class="tagline">Pick up a project, start a new one, or take the guided tour.</p>
+
+  <div class="card">
+    <h2>open a project</h2>
+    <div id="projects" class="hint">loading…</div>
+  </div>
+
+  <div class="card">
+    <h2>new project</h2>
+    <label>project name</label>
+    <input type="text" id="p-name" placeholder="e.g. lobby-study-2026" autofocus>
+    <label>media folder (optional — a full path like
+      <code>/Users/you/study-footage</code>; the folder is scanned and every
+      video, audio file, transcript and event log becomes a source)</label>
+    <input type="text" id="p-media" placeholder="/path/to/your/data">
+    <label>project config (optional .json — your <code>config.json</code>, a codebook,
+      or one file holding <code>{"config": …, "codebook": …}</code>;
+      see <code>examples/project.example.json</code>)</label>
+    <input type="file" id="p-file" accept=".json,application/json">
+    <div id="p-filenote" class="filenote"></div>
+    <label>start from</label>
+    <div class="row">
+      <label style="margin:0"><input type="radio" name="tpl" value="sample" checked>
+        sample template (synthetic clips, placeholder codebook — same as the tutorial)</label>
+      <label style="margin:0"><input type="radio" name="tpl" value="empty">
+        empty (bring your own media: set <code>video_root</code> in the config, or
+        drop files into the project's <code>media/</code> and run
+        <code>build_sources.py</code>)</label>
+    </div>
+    <div style="margin-top:14px"><button class="primary" id="p-create">create &amp; open</button></div>
+    <div id="err"></div>
+  </div>
+
+  <div class="card">
+    <h2>tutorial</h2>
+    <p class="hint" style="margin:0 0 10px">A 13-step guided walkthrough of the whole
+      pipeline in its own throwaway project — coding, subcodes, windows, episode
+      construction, alignment, side-by-side playback. When it ends you can keep
+      coding right there, or come back here.</p>
+    <button id="p-tour">start the tutorial</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let upload = {};      // {config?, codebook?} parsed from the picked file
+
+function loadProjects() {
+  fetch("/api/projects").then(r => r.json()).then(d => {
+    $("#projects").innerHTML = d.projects.map(p =>
+      '<div class="proj' + (p.current ? " cur" : "") + '" data-id="' + esc(p.id) + '">'
+      + '<span class="nm">' + esc(p.name) + '</span>'
+      + (p.tutorial ? '<span class="dim">tutorial</span>' : "")
+      + (p.id === "default" ? '<span class="dim">this folder</span>' : "")
+      + '<span class="right">' + p.episodes + " episodes · " + p.coded + " coded</span>"
+      + "</div>").join("")
+      || '<span class="hint">none yet</span>';
+  }).catch(() => { $("#projects").textContent = "could not reach the server"; });
+}
+loadProjects();
+
+document.addEventListener("click", e => {
+  const row = e.target.closest(".proj");
+  if (!row) return;
+  fetch("/api/project/open", {method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({id: row.dataset.id})})
+    .then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(t)))
+    .then(d => { location.href = d.redirect || "/coder"; })
+    .catch(t => { $("#err").textContent = String(t).slice(0, 200); });
+});
+
+$("#p-file").addEventListener("change", () => {
+  upload = {};
+  const note = $("#p-filenote");
+  note.textContent = ""; note.className = "filenote";
+  const f = $("#p-file").files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const d = JSON.parse(rd.result);
+      if (d && (d.config || d.codebook)) upload = {config: d.config, codebook: d.codebook};
+      else if (d && Array.isArray(d.groups)) upload = {codebook: d};
+      else if (d && typeof d === "object") upload = {config: d};
+      else throw new Error("not a JSON object");
+      const got = [upload.config && "config", upload.codebook &&
+        ("codebook (" + (upload.codebook.groups || []).length + " groups)")]
+        .filter(Boolean).join(" + ");
+      note.textContent = "✓ read " + got;
+      note.className = "filenote ok";
+    } catch (err) {
+      note.textContent = "✗ could not read that file: " + err.message;
+      note.className = "filenote bad";
+    }
+  };
+  rd.readAsText(f);
+});
+
+// a media folder means "my own data": the sample template makes no sense then
+$("#p-media").addEventListener("input", () => {
+  if ($("#p-media").value.trim())
+    document.querySelector('[name=tpl][value=empty]').checked = true;
+});
+
+$("#p-create").addEventListener("click", () => {
+  $("#err").textContent = "";
+  const body = {name: $("#p-name").value,
+                template: document.querySelector('[name=tpl]:checked').value};
+  const media = $("#p-media").value.trim();
+  if (media) body.media_root = media;
+  if (upload.config) body.config = upload.config;
+  if (upload.codebook) body.codebook = upload.codebook;
+  fetch("/api/projects", {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(t)))
+    .then(d => { location.href = d.redirect || "/coder"; })
+    .catch(t => { $("#err").textContent = String(t).replace(/<[^>]*>/g, "").slice(0, 300); });
+});
+
+$("#p-tour").addEventListener("click", () => {
+  $("#p-tour").textContent = "setting up the tutorial…";
+  fetch("/api/tutorial", {method: "POST"})
+    .then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(t)))
+    .then(d => { location.href = d.redirect; })
+    .catch(t => { $("#err").textContent = String(t).slice(0, 200);
+                  $("#p-tour").textContent = "start the tutorial"; });
+});
+</script>
+</body>
+</html>

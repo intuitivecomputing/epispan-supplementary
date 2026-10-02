@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "a": "sample-clip",
+ "b": "sample-clip-b",
+ "lag": 1.52,
+ "confidence": 6.05,
+ "overlap_s": 5.0,
+ "method": "auto",
+ "low_confidence": false,
+ "computed": "2026-09-30T00:08:19",
+ "cached": false
+}
