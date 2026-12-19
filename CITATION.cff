@@ -1,6 +1,3 @@
-# Anonymized for HRI 2027 review. At camera-ready: replace the author entry
-# with real names/ORCIDs/affiliation, add repository-code (the GitHub URL),
-# and uncomment preferred-citation with the final paper reference.
 cff-version: 1.2.0
 message: "If you use this tool in your research, please cite it as below."
 title: "EpiSpan: episode-first cleaning and behavioral coding of multimodal HRI data"
@@ -8,10 +5,32 @@ type: software
 license: BSD-3-Clause
 version: 2.1.0
 date-released: 2026-09-28
+repository-code: "https://github.com/intuitivecomputing/epispan-supplementary"
 authors:
-  - name: "Anonymous (HRI 2027 submission)"
-# preferred-citation:
-#   type: conference-paper
-#   title: "TODO (HRI 2027 short contribution)"
-#   collection-title: "Proceedings of the 2027 ACM/IEEE International Conference on Human-Robot Interaction (HRI '27)"
-#   year: 2027
+  - given-names: "Kaitlynn Taylor"
+    family-names: "Pineda"
+    affiliation: "Johns Hopkins University"
+    email: "kpineda3@jhu.edu"
+  - given-names: "Emilie Basu"
+    family-names: "Suri"
+    affiliation: "Johns Hopkins University"
+    email: "esuri1@jhu.edu"
+  - given-names: "Chien-Ming"
+    family-names: "Huang"
+    affiliation: "Johns Hopkins University"
+    email: "chienming.huang@jhu.edu"
+preferred-citation:
+  type: conference-paper
+  title: "EpiSpan: Episode-First Cleaning and Behavioral Coding of Multimodal In-the-Wild HRI Data"
+  collection-title: "Proceedings of the 2027 ACM/IEEE International Conference on Human-Robot Interaction (HRI '27)"
+  year: 2027
+  authors:
+    - given-names: "Kaitlynn Taylor"
+      family-names: "Pineda"
+      affiliation: "Johns Hopkins University"
+    - given-names: "Emilie Basu"
+      family-names: "Suri"
+      affiliation: "Johns Hopkins University"
+    - given-names: "Chien-Ming"
+      family-names: "Huang"
+      affiliation: "Johns Hopkins University"

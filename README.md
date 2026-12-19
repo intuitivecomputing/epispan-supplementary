@@ -402,8 +402,8 @@ keep them on your machine.
 
 ## Maintenance and support
 
-EpiSpan is maintained by its authors on GitHub. The public repository will
-be linked here at publication (withheld for anonymous review).
+EpiSpan is maintained by its authors on GitHub, in the Intuitive Computing
+Laboratory's organization: <https://github.com/intuitivecomputing/epispan-supplementary>.
 
 - **Questions and bugs**: the repository's issue tracker. Open issues are
   reviewed at least once a month.
